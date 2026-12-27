@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chassis torsion | Tawana Gomani</title>
+<style>
+*{box-sizing:border-box}
+body{background:#101619;color:#edf0e8;font:16px/1.5 system-ui;margin:5vh auto;padding:0 5%;max-width:1080px}
+a,small,strong{color:#b5fa71}
+small,button{font: bold 13px monospace;letter-spacing:.06em}
+h1{font-size:clamp(30px,5vw,56px);line-height:1.1;margin:20px 0}
+p,label,details{color:#bdccce}
+main,form{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+form,section{background:#192327;border:1px solid #364549;border-radius:14px;padding:22px;min-width:0}
+input,button{width:100%;padding:12px;border-radius:6px;background:#101619;border:1px solid #58666b;color:white;font:inherit}
+input{margin-top:6px}
+button{cursor:pointer}
+button:last-child{background:#b5fa71;color:#101619;font-weight:bold}
+button:disabled{opacity:.45}
+strong{font-size:clamp(28px,4vw,46px);display:block;overflow-wrap:anywhere}
+details{margin:22px 0}summary{cursor:pointer}
+@media(max-width:800px){main{grid-template-columns:1fr}}
+@media(max-width:460px){form{grid-template-columns:1fr}}
+</style>
+<small>FORMULA SAE / CHASSIS ANALYSIS</small>
+<h1>Torsional stiffness</h1>
+<p>Start with the illustrative case below or enter your own readings. Use equal and opposite vertical loads, a fixed reference end and signed vertical displacements. Up is positive.</p>
+<main>
+<form id="inputs">
+<label>Force per point (N)<input type="number" step="any" value="250" required></label>
+<label>Points per side<input type="number" step="1" value="4" required></label>
+<label>Load span (mm)<input type="number" step="any" value="600" required></label>
+<label>Gauge span (mm)<input type="number" step="any" value="500" required></label>
+<label>Left travel (mm)<input type="number" step="any" value="0.5" required></label>
+<label>Right travel (mm)<input type="number" step="any" value="-0.5" required></label>
+<button type="reset">Reset example</button>
+<button type="button" id="download">Export CSV ↓</button>
+</form>
+<section aria-live="polite">
+<small>STIFFNESS · N·m/°</small>
+<strong id="stiffness"></strong>
+<p id="values"></p>
+<hr>
+<p>Measure the load span between the two resultant force lines. Measure the gauge span horizontally between the two displacement readings at the same cross section.</p>
+</section>
+</main>
+<details open><summary>Calculation and limits</summary>
+<p>Torque = force per point × points per side × load span in metres. The full span already accounts for both sides of the couple.</p>
+<p>Twist = atan(|left − right| / gauge span) × 180 / π. Stiffness = torque / twist.</p>
+<p>This single-load estimate assumes a rigid measuring section and negligible fixture motion. For small rotations, the original horizontal gauge span approximates the deformed span. Check load linearity and fixture compliance before comparing designs. This tool cannot certify chassis safety or rule compliance.</p></details>
+<a href="https://github.com/tawanaleon/portfolio/tree/main/torsion">Source &amp; contribution guide ↗</a>
+<script>
+function solve(force,count,span,gauge,left,right){
+  if (![force,count,span,gauge,left,right].every(Number.isFinite) ||
+      Math.min(force,count,span,gauge)<=0 || !Number.isSafeInteger(count))
+    throw Error('Enter all six readings. Use positive forces and spans and a whole number of points per side.');
+  if(left===right) throw Error('Zero twist. Check the signed readings and measurement resolution.');
+  const torque=force*count*span/1000;
+  const twist=Math.atan(Math.abs(left-right)/gauge)*180/Math.PI;
+  const stiffness=torque/twist;
+  if(![torque,twist,stiffness].every(x=>Number.isFinite(x)&&x>0))
+    throw Error('Check the magnitude of your inputs.');
+  return {torque,twist,stiffness};
+}
+const form=document.querySelector('form'), button=document.querySelector('#download');
+const value=document.querySelector('#stiffness'), info=document.querySelector('#values');
+function render(){
+  const readings=Array.from(form.querySelectorAll('input'),x=>x.valueAsNumber);
+  try{
+    const {torque,twist,stiffness}=solve(...readings);
+    value.textContent=stiffness.toLocaleString('en-US',{maximumSignificantDigits:6});
+    info.textContent=Number(torque.toPrecision(6))+' N·m torque  /  '+Number(twist.toPrecision(6))+'° twist';
+    button.disabled=false;
+    return [...readings,torque,twist,stiffness];
+  }catch(error){
+    value.textContent='—'; info.textContent=error.message; button.disabled=true;
+  }
+}
+form.oninput=render;
+form.onreset=()=>setTimeout(render,0);
+form.onsubmit=e=>e.preventDefault();
+button.onclick=()=>{
+  const row=render();
+  if(!row) return;
+  const header='force_N,points_per_side,load_span_mm,gauge_span_mm,left_mm,right_mm,torque_Nm,twist_deg,stiffness_Nm_per_deg';
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([header+'\n'+row.join(',')],{type:'text/csv'}));
+  a.download='torsion.csv'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+render();
+</script>
+</html>
