@@ -30,6 +30,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/portfolio-site"
           cp index.html "$RUNNER_TEMP/portfolio-site/"
           cp -R assets "$RUNNER_TEMP/portfolio-site/assets"
+          cp -R torsion "$RUNNER_TEMP/portfolio-site/torsion"
       - name: Upload site
         uses: actions/upload-pages-artifact@v3
         with:
